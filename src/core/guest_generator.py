@@ -1,7 +1,14 @@
+# -*- coding: utf-8 -*-
 """
-r4advai BR RANK GLORY — Non-Active & Fast Guest Account Generator
-Integrated from Guest Generator reference for r4advai Web System.
-Default: 4 accounts, r4advai prefix, Non-Active mode.
+JXE BR RANK GLORY — Non-Active & Fast Guest Account Generator
+Integrated from Guest Generator reference for JXE Web System.
+
+✨ SABBIR BRANDING:
+- Account Name  : "Sᴀʙʙɪʀ" + random 4-digit number (no spaces, unique per account)
+- Password      : "SABBIR_XYZ_" + random 5-digit number
+- Bio (record)  : "OWNER : @SABBIR_XYZ10"
+
+Default: 4 accounts, Non-Active mode.
 """
 
 import hmac
@@ -33,10 +40,11 @@ try:
 except Exception:
     pass
 
-from src.paths import ROOT_DIR as CURRENT_DIR, ACCOUNTS_FILE, DEVICES_FILE
+# ==================== CONFIG ====================
+CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+ACCOUNTS_FILE = os.path.join(CURRENT_DIR, "accounts.json")
 
 
-# Garena guest registration endpoints and client configuration
 class Config:
     ACCOUNTS_FILE = ACCOUNTS_FILE
     API_HEX_KEY = "2ee44819e9b4598845141067b281621874d0d5d7af9d8f7e00c1e54715b7d1e3"
@@ -66,11 +74,25 @@ class Config:
         "SAC": "es", "LK": "en", "VN": "vi", "BR": "pt", "NA": "en"
     }
 
-    BRAND = "r4advai"
-    PASSWORD_PREFIX = "r4advai"
-    NICK_PREFIX = "r4advai"
+    BRAND = "SABBIR"
+    PASSWORD_PREFIX = "SABBIR_XYZ_"
+    NICK_PREFIX = "SABBIR"
 
 
+# ==================== SABBIR BRANDING CONSTANTS ====================
+# Fancy small-caps name (NO SPACES) → "Sᴀʙʙɪʀ"
+SABBIR_NAME_BASE = "Sᴀʙʙɪʀ"
+# Password prefix
+SABBIR_PASSWORD_PREFIX = "SABBIR_XYZ_"
+# Bio text (stored in account record)
+SABBIR_BIO_TEXT = "OWNER : @SABBIR_XYZ10"
+
+# Uniqueness tracker (thread-safe)
+_name_lock = threading.Lock()
+_used_names: set = set()
+
+
+# Regional IP pools for authentic MajorLogin registration
 REGIONAL_IPS = {
     "BD": ["103.145.210.140", "103.191.178.178", "103.191.179.228", "103.205.180.12", "103.108.144.50"],
     "IND": ["103.212.144.10", "49.36.128.45", "106.51.72.18", "117.211.89.20"],
@@ -230,6 +252,7 @@ def create_proto(fields: Dict[Any, Any]) -> bytes:
     return bytes(buf)
 
 _FIELD_102_BYTES = create_proto({8: 3602980918476556118})
+DEVICES_FILE = os.path.join(CURRENT_DIR, "devices.json")
 _FILE_LOCK = threading.Lock()
 
 def _save_device_entry(uid_key: str, device_id: str, client_ip: str, dev_tuple: Optional[Tuple[str, str, str, str]] = None) -> None:
@@ -260,17 +283,27 @@ def _save_device_entry(uid_key: str, device_id: str, client_ip: str, dev_tuple: 
             pass
 
 
-def generate_random_name(prefix: str = "r4advai") -> str:
-    clean_pfx = (prefix or "r4advai").strip().rstrip("_")
-    chars = string.ascii_uppercase + string.digits
-    sep = "_" if len(clean_pfx) <= 6 else ""
-    max_suffix = max(3, min(5, 12 - len(clean_pfx) - len(sep)))
-    suffix = "".join(random.choices(chars, k=max_suffix))
-    return f"{clean_pfx}{sep}{suffix}"
+# ==================== SABBIR NAME / PASSWORD GENERATORS ====================
+def generate_random_name(prefix: str = "SABBIR") -> str:
+    """
+    Generate a unique SABBIR-branded name (no spaces).
+    Format: "Sᴀʙʙɪʀ" + 4-digit number  →  e.g. Sᴀʙʙɪʀ1838
+    """
+    with _name_lock:
+        for _ in range(100):
+            number = random.randint(1000, 9999)
+            name = f"{SABBIR_NAME_BASE}{number}"
+            if name not in _used_names:
+                _used_names.add(name)
+                return name
+        # Extremely unlikely fallback
+        return f"{SABBIR_NAME_BASE}{random.randint(10000, 99999)}"
 
 
 def generate_password() -> str:
-    return hashlib.sha256((str(uuid.uuid4()) + str(time.time())).encode()).hexdigest().upper()
+    """Generate password like 'SABBIR_XYZ_15908'."""
+    number = random.randint(10000, 99999)
+    return f"{SABBIR_PASSWORD_PREFIX}{number}"
 
 
 def fetch_version_config(region: str = "BD", session: Optional[requests.Session] = None) -> Tuple[str, str, str, str, str]:
@@ -424,7 +457,6 @@ def build_login_and_data_payloads(
     return enc_ml, enc_ld
 
 
-# Async HTTP client for Garena guest registration and token grant
 class GarenaClient:
     def __init__(self, session: Optional[requests.Session] = None):
         self.session = session or requests.Session()
@@ -528,13 +560,20 @@ class GarenaClient:
             time.sleep(0.3 * (att + 1))
         return None
 
-    def major_register(self, release_v: str, access_token: str, open_id: str, name: str, game_version: str, login_url: str, lang: str = "en", prefix: str = "r4advai") -> Optional[str]:
+    def major_register(self, release_v: str, access_token: str, open_id: str, name: str, game_version: str, login_url: str, lang: str = "en", prefix: str = "SABBIR") -> Optional[str]:
         base = login_url.rstrip("/")
         url = f"{base}/MajorRegister"
         host_hdr = base.replace("https://", "").replace("http://", "").split("/")[0] or "loginbp.ppmainecoonghj.com"
         field14 = bytes(ord(c) ^ KEYSTREAM[i % 32] for i, c in enumerate(open_id))
-        tag = (prefix or "r4advai").strip().rstrip("_")[:7]
-        candidates = [name[:12], f"{tag}{''.join(random.choices(string.ascii_uppercase + string.digits, k=5))}", f"FF_{''.join(random.choices(string.ascii_uppercase + string.digits, k=5))}"]
+
+        # Primary = "Sᴀʙʙɪʀ####"; fallbacks = same style with longer digits
+        candidates = [
+            name,
+            f"{SABBIR_NAME_BASE}{random.randint(1000, 9999)}",
+            f"{SABBIR_NAME_BASE}{random.randint(10000, 99999)}",
+            f"{SABBIR_NAME_BASE}{random.randint(100000, 999999)}",
+        ]
+
         for cand in candidates:
             fields = {
                 1: cand,
@@ -573,7 +612,8 @@ class GarenaClient:
                         return cand
                     body_low = resp.text.lower()
                     self.last_error = f"MajorRegister HTTP {resp.status_code}: {resp.text[:100]}"
-                    if "dirty" in body_low or "exist" in body_low or "invalid" in body_low:
+                    # Only break if name already exists / dirty — otherwise try next fallback
+                    if "dirty" in body_low or "exist" in body_low:
                         break
                 except Exception as e:
                     self.last_error = f"MajorRegister err: {e}"
@@ -721,6 +761,7 @@ def _save_account_record(data: Dict[str, Any], output_filename: Optional[str] = 
                         existing = content
             except Exception:
                 existing = []
+        # Deduplicate by uid
         for acc in existing:
             if str(acc.get("uid")) == str(data.get("uid")):
                 return
@@ -734,13 +775,12 @@ def _save_account_record(data: Dict[str, Any], output_filename: Optional[str] = 
             pass
 
 
-# Multi-region Free Fire guest account generator
 class AccountGenerator:
     @classmethod
     def create_one(
         cls,
         region: str = "BD",
-        prefix: str = "r4advai",
+        prefix: str = "SABBIR",
         session: Optional[requests.Session] = None,
         custom_password: Optional[str] = None,
         output_filename: Optional[str] = None,
@@ -748,7 +788,7 @@ class AccountGenerator:
         callback=None,
     ) -> Optional[Dict[str, Any]]:
         """
-        Creates one Free Fire Guest account.
+        Creates one Free Fire Guest account with SABBIR branding.
         Defaults to Active mode (active_mode=True) for full OB55 in-game initialization.
         """
         api = GarenaClient(session)
@@ -770,8 +810,10 @@ class AccountGenerator:
 
         for _attempt in range(2):
             try:
+                # Password is always SABBIR_XYZ_XXXXX format unless custom given
                 password = custom_password or generate_password()
 
+                # 1. Guest Registration
                 uid = api.register_account(password, gop_url, app_version, status_cb=callback)
                 if not uid:
                     if callback and api.last_error:
@@ -780,6 +822,7 @@ class AccountGenerator:
                         break
                     continue
 
+                # 2. Token Grant
                 tok = api.grant_token(uid, password, gop_url, app_version)
                 if not tok:
                     if callback and api.last_error:
@@ -801,10 +844,12 @@ class AccountGenerator:
                 _save_device_entry(uid, device_id, client_ip, dev_tuple=dev_tuple)
                 _save_device_entry(open_id, device_id, client_ip, dev_tuple=dev_tuple)
 
+                # 3. Payloads & MajorRegister
                 major_payload, login_payload = build_login_and_data_payloads(
                     access_token, open_id, platform, game_version, lang, region, client_ip, device_id=device_id, device_profile=dev_prof
                 )
 
+                # SABBIR name → "Sᴀʙʙɪʀ####" (no spaces, unique)
                 nick = generate_random_name(prefix)
                 mreg_nick = api.major_register(release_v, access_token, open_id, nick, game_version, login_url, lang, prefix=prefix)
                 if not mreg_nick:
@@ -813,6 +858,7 @@ class AccountGenerator:
                     continue
                 nick = mreg_nick
 
+                # 4. MajorLogin
                 res_json = None
                 for _login_att in range(3):
                     mp, lp = build_login_and_data_payloads(
@@ -837,6 +883,7 @@ class AccountGenerator:
                 if not jwt_token:
                     continue
 
+                # Region selection if server_url not yet returned
                 if not server_url_raw:
                     api.choose_region(region, jwt_token, login_url, release_v)
                     for _login_att2 in range(3):
@@ -895,6 +942,7 @@ class AccountGenerator:
                 info_addrs = "" if region.upper() == "IND" else "202.81.106.13:39801"
 
                 if active_mode:
+                    # In-Game Activation Handshake (GetLoginData)
                     try:
                         ld_data = api.get_login_data(login_payload, jwt_token, server_url_raw, release_v)
                         if ld_data:
@@ -916,6 +964,7 @@ class AccountGenerator:
                         level = 2
                         exp = 48
 
+                    # Newbie Choice Handshake
                     try:
                         api.choose_newbie_choice(access_token, jwt_token, login_url, release_v)
                     except Exception:
@@ -942,7 +991,7 @@ class AccountGenerator:
                         "password_source": "custom" if custom_password else "generated",
                         "level": level,
                         "exp": exp,
-                        "bio": None,
+                        "bio": SABBIR_BIO_TEXT,
                         "bio_status": False,
                     }
                 else:
@@ -967,7 +1016,7 @@ class AccountGenerator:
                         "password_source": "custom" if custom_password else "generated",
                         "level": 1,
                         "exp": 0,
-                        "bio": None,
+                        "bio": SABBIR_BIO_TEXT,
                         "bio_status": False,
                     }
 
@@ -984,12 +1033,12 @@ class AccountGenerator:
         cls,
         count: int = 4,
         region: str = "BD",
-        prefix: str = "r4advai",
+        prefix: str = "SABBIR",
         active_mode: bool = True,
         callback=None,
     ) -> List[Dict[str, Any]]:
         """
-        Generate multiple accounts concurrently (Default: 4 accounts, r4advai prefix, Active mode).
+        Generate multiple SABBIR accounts concurrently (Default: 4 accounts).
         """
         results: List[Dict[str, Any]] = []
         cb_lock = threading.Lock()
@@ -1000,10 +1049,10 @@ class AccountGenerator:
                     callback(msg)
 
         mode_label = "Active" if active_mode else "Non-Active"
-        _emit(f"Initializing r4advai {mode_label} Guest Generation ({count} accounts, Region: {region})...")
+        _emit(f"Initializing SABBIR {mode_label} Guest Generation ({count} accounts, Region: {region})...")
 
         def _worker(idx: int) -> Optional[Dict[str, Any]]:
-            _emit(f"[Account {idx}/{count}] Generating guest credentials ({prefix}_)...")
+            _emit(f"[Account {idx}/{count}] Generating SABBIR guest credentials...")
             acc = cls.create_one(region=region, prefix=prefix, active_mode=active_mode, callback=_emit)
             if acc:
                 _emit(f"[OK] [Account {idx}/{count}] Created: {acc.get('name')} | UID: {acc.get('uid')} | Status: {acc.get('status')}")
@@ -1026,17 +1075,21 @@ class AccountGenerator:
                 except Exception:
                     pass
 
-        _emit(f"Generated {len(results)}/{count} r4advai accounts successfully.")
+        _emit(f"Generated {len(results)}/{count} SABBIR accounts successfully.")
         return results
 
 
 if __name__ == "__main__":
     print("=" * 60)
-    print("  r4advai BR RANK GLORY — GUEST ACCOUNT GENERATOR")
+    print("  JXE BR RANK GLORY — SABBIR GUEST ACCOUNT GENERATOR")
+    print("=" * 60)
+    print("  Name format   : Sᴀʙʙɪʀ<4-digit>   (no spaces)")
+    print("  Password      : SABBIR_XYZ_<5-digit>")
+    print("  Bio (record)  : OWNER : @SABBIR_XYZ10")
     print("=" * 60)
     def _print_cb(msg):
         print(f"[*] {msg}")
-    res = AccountGenerator.generate_batch(count=4, region="BD", prefix="r4advai", callback=_print_cb)
+    res = AccountGenerator.generate_batch(count=4, region="BD", prefix="SABBIR", callback=_print_cb)
     print(f"\nCompleted! Generated {len(res)} accounts.")
     for r in res:
-        print(f"UID: {r['uid']} | Password: {r['password']} | Name: {r['name']}")
+        print(f"UID: {r['uid']} | Password: {r['password']} | Name: {r['name']} | Bio: {r.get('bio')}")
